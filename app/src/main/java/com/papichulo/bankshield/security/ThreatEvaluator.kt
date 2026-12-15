@@ -19,7 +19,8 @@ data class SecurityContext(
     val suspiciousKeyboards: List<String>,
     val activeRemoteControlApps: List<String>,
     val ownPackageName: String,
-    val enabledFeatures: Set<ShieldFeature> = ShieldFeature.entries.toSet()
+    val enabledFeatures: Set<ShieldFeature> = ShieldFeature.entries.toSet(),
+    val visiblePackages: Set<String> = emptySet()
 )
 
 data class ThreatDecision(
@@ -104,9 +105,10 @@ object ThreatEvaluator {
             )
         }
 
-        val isOpeningBank = ctx.foregroundPackage != null && ctx.foregroundPackage in ctx.bankingPackages
+        val isBankVisible = (ctx.foregroundPackage != null && ctx.foregroundPackage in ctx.bankingPackages) ||
+            ctx.visiblePackages.any { it in ctx.bankingPackages }
         val shouldLock = ctx.mode == ShieldMode.ACTIVE &&
-            isOpeningBank &&
+            isBankVisible &&
             ShieldFeature.AUTO_LOCK_BANK in ctx.enabledFeatures
 
         return ThreatDecision(

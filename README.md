@@ -34,7 +34,7 @@ Aplicación Android (Kotlin + Jetpack Compose) diseñada para proteger apps banc
 ## Descarga del APK (Compilado en la Nube)
 Este repositorio compila automáticamente la `.apk` mediante **GitHub Actions** sin usar memoria de tu PC:
 1. Ve a la pestaña **Releases** (o **Actions → Android CI & APK Build → Artifacts**) en GitHub.
-2. Descarga `bank-shield-debug.apk` en tu teléfono Android (Android 8.0+ / API 26+).
+2. Descarga `bank-shield.apk` (APK firmada con llave persistente desde `v1.1.2` para permitir futuras actualizaciones directas) en tu teléfono Android (Android 8.0+ / API 26+).
 
 ## Configuración Inicial en el Teléfono
 1. Abre **Bank Shield** y ve a la pestaña **Clave** para crear tu **Contraseña Maestra**.

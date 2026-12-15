@@ -50,6 +50,12 @@ class SecurityMonitorService : Service() {
 
     private var lastAlertSignature = ""
     private var lastAlertTimeMs = 0L
+    private var lastHeavyAuditTimeMs = 0L
+    private var cachedAcc: List<String> = emptyList()
+    private var cachedOverlay: List<String> = emptyList()
+    private var cachedOtp: List<String> = emptyList()
+    private var cachedKeyboards: List<String> = emptyList()
+    private var cachedRemote: List<String> = emptyList()
 
     override fun onCreate() {
         super.onCreate()
@@ -122,19 +128,29 @@ class SecurityMonitorService : Service() {
             return
         }
 
-        val suspiciousAcc = AccessibilityAuditor.findSuspiciousAccessibilityApps(
-            this, snap.whitelistedAccessibilityPackages
-        )
-        val suspiciousOverlay = AccessibilityAuditor.findSuspiciousOverlayApps(
-            this, snap.whitelistedAccessibilityPackages
-        )
-        val suspiciousOtp = OtpPermissionAuditor.findSuspiciousOtpApps(
-            this, snap.whitelistedOtpPackages
-        )
-        val suspiciousKeyboards = KeyboardAuditor.findSuspiciousKeyboards(
-            this, snap.whitelistedKeyboards
-        )
-        val activeRemote = RemoteControlDetector.findRecentlyUsedRemoteTools(this)
+        val now = System.currentTimeMillis()
+        if (now - lastHeavyAuditTimeMs >= HEAVY_AUDIT_INTERVAL_MS || lastHeavyAuditTimeMs == 0L) {
+            lastHeavyAuditTimeMs = now
+            cachedAcc = AccessibilityAuditor.findSuspiciousAccessibilityApps(
+                this, snap.whitelistedAccessibilityPackages
+            )
+            cachedOverlay = AccessibilityAuditor.findSuspiciousOverlayApps(
+                this, snap.whitelistedAccessibilityPackages
+            )
+            cachedOtp = OtpPermissionAuditor.findSuspiciousOtpApps(
+                this, snap.whitelistedOtpPackages
+            )
+            cachedKeyboards = KeyboardAuditor.findSuspiciousKeyboards(
+                this, snap.whitelistedKeyboards
+            )
+            cachedRemote = RemoteControlDetector.findRecentlyUsedRemoteTools(this)
+        }
+
+        val suspiciousAcc = cachedAcc
+        val suspiciousOverlay = cachedOverlay
+        val suspiciousOtp = cachedOtp
+        val suspiciousKeyboards = cachedKeyboards
+        val activeRemote = cachedRemote
 
         ShieldState.updateSensorStatus(
             SensorStatus(
@@ -148,12 +164,12 @@ class SecurityMonitorService : Service() {
             )
         )
 
-        val fg = ForegroundAppDetector.getCurrentForegroundApp(this)
+        val fg = ForegroundAppDetector.updateAndGetSnapshot(this)
         val decision = ThreatEvaluator.evaluate(
             SecurityContext(
                 mode = snap.mode,
-                foregroundPackage = fg?.packageName,
-                foregroundClassName = fg?.className,
+                foregroundPackage = fg.latestPackage,
+                foregroundClassName = fg.latestClassName,
                 bankingPackages = snap.protectedBankingPackages,
                 hasVirtualDisplay = hasVirtualDisplay,
                 isAdbEnabled = isAdbEnabled,
@@ -163,7 +179,8 @@ class SecurityMonitorService : Service() {
                 suspiciousKeyboards = suspiciousKeyboards,
                 activeRemoteControlApps = activeRemote,
                 ownPackageName = packageName,
-                enabledFeatures = snap.enabledFeatures
+                enabledFeatures = snap.enabledFeatures,
+                visiblePackages = fg.visiblePackages
             )
         )
 
@@ -222,7 +239,8 @@ class SecurityMonitorService : Service() {
 
     companion object {
         private const val NOTIFICATION_ID = 1001
-        private const val POLL_INTERVAL_MS = 1_500L
+        private const val POLL_INTERVAL_MS = 400L
+        private const val HEAVY_AUDIT_INTERVAL_MS = 3_000L
         private const val ALERT_COOLDOWN_MS = 30_000L
 
         fun start(context: Context) {

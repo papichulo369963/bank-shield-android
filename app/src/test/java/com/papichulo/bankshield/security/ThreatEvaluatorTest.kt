@@ -18,7 +18,8 @@ class ThreatEvaluatorTest {
         suspiciousOtpApps: List<String> = emptyList(),
         suspiciousKeyboards: List<String> = emptyList(),
         activeRemoteControlApps: List<String> = emptyList(),
-        enabledFeatures: Set<ShieldFeature> = ShieldFeature.entries.toSet()
+        enabledFeatures: Set<ShieldFeature> = ShieldFeature.entries.toSet(),
+        visiblePackages: Set<String> = emptySet()
     ) = SecurityContext(
         mode = mode,
         foregroundPackage = foregroundPackage,
@@ -32,7 +33,8 @@ class ThreatEvaluatorTest {
         suspiciousKeyboards = suspiciousKeyboards,
         activeRemoteControlApps = activeRemoteControlApps,
         ownPackageName = "com.papichulo.bankshield",
-        enabledFeatures = enabledFeatures
+        enabledFeatures = enabledFeatures,
+        visiblePackages = visiblePackages
     )
 
     @Test
@@ -156,5 +158,18 @@ class ThreatEvaluatorTest {
         )
         assertFalse(decision.shouldLockScreen)
         assertFalse(decision.isAntiSabotage)
+    }
+
+    @Test
+    fun `locks screen when banking app remains visible behind a floating popup`() {
+        val decision = ThreatEvaluator.evaluate(
+            baseContext(
+                foregroundPackage = "com.evil.popup",
+                visiblePackages = setOf("com.mi.banco", "com.evil.popup"),
+                hasVirtualDisplay = true
+            )
+        )
+        assertTrue(decision.shouldLockScreen)
+        assertEquals(ThreatSeverity.CRITICAL, decision.severity)
     }
 }
