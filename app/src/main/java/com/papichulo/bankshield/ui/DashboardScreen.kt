@@ -12,7 +12,10 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,29 +23,38 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.papichulo.bankshield.R
 import com.papichulo.bankshield.monitor.ForegroundAppDetector
 import com.papichulo.bankshield.monitor.HeartbeatWorker
 import com.papichulo.bankshield.monitor.SecurityMonitorService
 import com.papichulo.bankshield.security.DeviceLockHelper
+import com.papichulo.bankshield.security.SensorStatus
+import com.papichulo.bankshield.security.ShieldFeature
 import com.papichulo.bankshield.security.ShieldMode
 import com.papichulo.bankshield.security.ShieldSnapshot
 import com.papichulo.bankshield.security.ShieldState
@@ -57,6 +69,8 @@ fun DashboardScreen(
 ) {
     val context = LocalContext.current
     var pendingAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var promptTitle by remember { mutableStateOf("Autorizar cambio") }
+    var promptSubtitle by remember { mutableStateOf("Ingresa tu Contraseña Maestra para continuar.") }
 
     val notifLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -78,10 +92,10 @@ fun DashboardScreen(
         }
     }
 
-    val threats = snapshot.sensorStatus.activeThreatCount
+    val activeThreats = countEnabledThreats(snapshot)
     val (bannerColor, bannerTitle, bannerSub) = when {
         snapshot.mode == ShieldMode.RELEASED_FOR_UNINSTALL -> Triple(
-            Color(0xFF475569),
+            Color(0xFF334155),
             "Escudo Liberado para Desinstalar",
             "Vigilancia detenida. Puedes desinstalar o reactivar abajo."
         )
@@ -90,20 +104,20 @@ fun DashboardScreen(
                 " hasta " + SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(it))
             } ?: " (manual)"
             Triple(
-                Color(0xFFD97706),
+                Color(0xFFB45309),
                 "Modo Desarrollo / Pausa ADB$untilStr",
                 "ADB permitido sin bloqueo automático. Otras apps sin cambios."
             )
         }
-        threats > 0 -> Triple(
-            Color(0xFFDC2626),
-            "¡$threats Amenaza(s) Detectada(s)!",
+        activeThreats > 0 -> Triple(
+            Color(0xFFB91C1C),
+            "¡$activeThreats Amenaza(s) Detectada(s)!",
             "Si abres un banco protegido en este estado, se bloqueará la pantalla."
         )
         else -> Triple(
-            Color(0xFF15803D),
-            "Escudo Bancario Protegido",
-            "Sensores activos en tiempo real (${snapshot.protectedBankingPackages.size} bancos)."
+            Color(0xFF0F172A),
+            "Bank Shield Activo (${snapshot.enabledFeatures.size}/${ShieldFeature.entries.size} funciones)",
+            "Protegiendo ${snapshot.protectedBankingPackages.size} app(s) bancaria(s) en tiempo real."
         )
     }
 
@@ -118,15 +132,40 @@ fun DashboardScreen(
             colors = CardDefaults.cardColors(containerColor = bannerColor),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    text = bannerTitle,
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(text = bannerSub, color = Color.White.copy(alpha = 0.92f))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF050507)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_launcher_foreground),
+                        contentDescription = "Bank Shield Logo",
+                        modifier = Modifier.size(54.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = bannerTitle,
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = bannerSub,
+                        color = Color.White.copy(alpha = 0.90f),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
             }
         }
 
@@ -136,6 +175,8 @@ fun DashboardScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedButton(
                     onClick = {
+                        promptTitle = "Pausar Escudo (15 min)"
+                        promptSubtitle = "Ingresa tu Contraseña Maestra para activar la pausa ADB."
                         pendingAction = {
                             val until = System.currentTimeMillis() + 15 * 60_000L
                             ShieldState.setMode(ShieldMode.PAUSED_DEV, until)
@@ -146,6 +187,8 @@ fun DashboardScreen(
 
                 OutlinedButton(
                     onClick = {
+                        promptTitle = "Pausar Escudo (1 hora)"
+                        promptSubtitle = "Ingresa tu Contraseña Maestra para activar la pausa ADB."
                         pendingAction = {
                             val until = System.currentTimeMillis() + 60 * 60_000L
                             ShieldState.setMode(ShieldMode.PAUSED_DEV, until)
@@ -156,6 +199,8 @@ fun DashboardScreen(
             }
             OutlinedButton(
                 onClick = {
+                    promptTitle = "Modo Desarrollo Manual"
+                    promptSubtitle = "Ingresa tu Contraseña Maestra para pausar la vigilancia ADB."
                     pendingAction = { ShieldState.setMode(ShieldMode.PAUSED_DEV, null) }
                 },
                 modifier = Modifier.fillMaxWidth()
@@ -163,10 +208,12 @@ fun DashboardScreen(
         } else {
             Button(
                 onClick = {
+                    promptTitle = "Reactivar Escudo"
+                    promptSubtitle = "Ingresa tu Contraseña Maestra para reactivar el escudo."
                     pendingAction = {
                         ShieldState.setMode(ShieldMode.ACTIVE, null)
-                        SecurityMonitorService.start(context)
-                        HeartbeatWorker.schedule(context)
+                        runCatching { SecurityMonitorService.start(context) }
+                        runCatching { HeartbeatWorker.schedule(context) }
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
@@ -214,21 +261,39 @@ fun DashboardScreen(
             )
         }
 
-        Text("Sensores en Tiempo Real", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-        val s = snapshot.sensorStatus
-        SensorItem("Pantalla virtual / Control remoto", if (s.hasVirtualDisplay) "ACTIVA" else "Limpio", s.hasVirtualDisplay)
-        SensorItem("Depuración USB (ADB)", if (s.isAdbEnabled) "ENCENDIDA" else "Apagada", s.isAdbEnabled && snapshot.mode == ShieldMode.ACTIVE)
-        SensorItem("Accesibilidad no autorizada", formatList(s.suspiciousAccessibilityApps), s.suspiciousAccessibilityApps.isNotEmpty())
-        SensorItem("Superposición (Overlays)", formatList(s.suspiciousOverlayApps), s.suspiciousOverlayApps.isNotEmpty())
-        SensorItem("Acceso SMS / Notificaciones OTP", formatList(s.suspiciousOtpApps), s.suspiciousOtpApps.isNotEmpty())
-        SensorItem("Teclados no autorizados", formatList(s.suspiciousKeyboards), s.suspiciousKeyboards.isNotEmpty())
-        SensorItem("Apps remotas (AnyDesk/TeamViewer)", formatList(s.activeRemoteControlApps), s.activeRemoteControlApps.isNotEmpty())
+        Text(
+            "Panel de Funciones de Seguridad (Desactivar requiere clave)",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold
+        )
+
+        ShieldFeature.entries.forEach { feature ->
+            val enabled = feature in snapshot.enabledFeatures
+            val (statusText, hasThreat) = featureLiveStatus(feature, enabled, snapshot)
+            FeatureToggleCard(
+                feature = feature,
+                enabled = enabled,
+                statusText = statusText,
+                hasThreat = hasThreat,
+                onToggleRequested = { wantEnable ->
+                    if (wantEnable) {
+                        ShieldState.setFeatureEnabled(feature, true)
+                    } else {
+                        promptTitle = "Desactivar función"
+                        promptSubtitle = "Ingresa tu Contraseña Maestra para desactivar \"${feature.title}\"."
+                        pendingAction = {
+                            ShieldState.setFeatureEnabled(feature, false)
+                        }
+                    }
+                }
+            )
+        }
     }
 
     pendingAction?.let { action ->
         PasswordPromptDialog(
-            title = "Autorizar cambio de estado",
-            subtitle = "Ingresa tu Contraseña Maestra para cambiar el modo del escudo.",
+            title = promptTitle,
+            subtitle = promptSubtitle,
             onDismiss = { pendingAction = null },
             onAuthorized = {
                 pendingAction = null
@@ -239,13 +304,54 @@ fun DashboardScreen(
 }
 
 @Composable
+private fun FeatureToggleCard(
+    feature: ShieldFeature,
+    enabled: Boolean,
+    statusText: String,
+    hasThreat: Boolean,
+    onToggleRequested: (Boolean) -> Unit
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                Text(feature.title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                Text(feature.description, style = MaterialTheme.typography.bodySmall)
+                Spacer(modifier = Modifier.height(4.dp))
+                val badgeColor = when {
+                    !enabled -> Color(0xFF64748B)
+                    hasThreat -> Color(0xFFDC2626)
+                    else -> Color(0xFF15803D)
+                }
+                Text(
+                    text = statusText,
+                    color = badgeColor,
+                    fontWeight = FontWeight.Medium,
+                    style = MaterialTheme.typography.labelMedium
+                )
+            }
+            Switch(
+                checked = enabled,
+                onCheckedChange = onToggleRequested
+            )
+        }
+    }
+}
+
+@Composable
 private fun PermissionRow(label: String, granted: Boolean, onRequest: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                 Text(label, style = MaterialTheme.typography.bodyMedium)
@@ -262,19 +368,55 @@ private fun PermissionRow(label: String, granted: Boolean, onRequest: () -> Unit
     }
 }
 
-@Composable
-private fun SensorItem(name: String, status: String, alert: Boolean) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Text(name, fontWeight = FontWeight.SemiBold)
-            Text(
-                text = status,
-                color = if (alert) Color(0xFFDC2626) else Color(0xFF15803D),
-                style = MaterialTheme.typography.bodySmall
-            )
-        }
+private fun countEnabledThreats(snapshot: ShieldSnapshot): Int {
+    val s: SensorStatus = snapshot.sensorStatus
+    val f = snapshot.enabledFeatures
+    var total = 0
+    if (ShieldFeature.VIRTUAL_DISPLAY in f && s.hasVirtualDisplay) total++
+    if (ShieldFeature.ADB_DETECTOR in f && snapshot.mode == ShieldMode.ACTIVE && s.isAdbEnabled) total++
+    if (ShieldFeature.ACCESSIBILITY_OVERLAY in f) {
+        total += s.suspiciousAccessibilityApps.size + s.suspiciousOverlayApps.size
     }
+    if (ShieldFeature.OTP_PROTECTION in f) total += s.suspiciousOtpApps.size
+    if (ShieldFeature.KEYBOARD_AUDIT in f) total += s.suspiciousKeyboards.size
+    if (ShieldFeature.REMOTE_CONTROL_APPS in f) total += s.activeRemoteControlApps.size
+    return total
 }
 
-private fun formatList(items: List<String>): String =
-    if (items.isEmpty()) "Ninguna sospechosa" else items.joinToString(", ")
+private fun featureLiveStatus(
+    feature: ShieldFeature,
+    enabled: Boolean,
+    snapshot: ShieldSnapshot
+): Pair<String, Boolean> {
+    if (!enabled) return "DESACTIVADA (requiere reactivación)" to false
+    val s = snapshot.sensorStatus
+    return when (feature) {
+        ShieldFeature.VIRTUAL_DISPLAY ->
+            if (s.hasVirtualDisplay) "⚠️ AMENAZA: Pantalla virtual activa" to true
+            else "ACTIVA · Sin pantallas virtuales" to false
+        ShieldFeature.ADB_DETECTOR ->
+            if (snapshot.mode == ShieldMode.PAUSED_DEV && s.isAdbEnabled) "ACTIVA (ADB en Pausa Dev)" to false
+            else if (s.isAdbEnabled) "⚠️ AMENAZA: ADB encendido" to true
+            else "ACTIVA · ADB apagado" to false
+        ShieldFeature.ACCESSIBILITY_OVERLAY -> {
+            val found = (s.suspiciousAccessibilityApps + s.suspiciousOverlayApps).distinct()
+            if (found.isNotEmpty()) "⚠️ AMENAZA: ${found.joinToString()}" to true
+            else "ACTIVA · Sin accesibilidad/overlays extraños" to false
+        }
+        ShieldFeature.OTP_PROTECTION ->
+            if (s.suspiciousOtpApps.isNotEmpty()) "⚠️ AMENAZA: ${s.suspiciousOtpApps.joinToString()}" to true
+            else "ACTIVA · SMS/Notificaciones protegidos" to false
+        ShieldFeature.KEYBOARD_AUDIT ->
+            if (s.suspiciousKeyboards.isNotEmpty()) "⚠️ AMENAZA: ${s.suspiciousKeyboards.joinToString()}" to true
+            else "ACTIVA · Teclados verificados" to false
+        ShieldFeature.REMOTE_CONTROL_APPS ->
+            if (s.activeRemoteControlApps.isNotEmpty()) "⚠️ AMENAZA: ${s.activeRemoteControlApps.joinToString()}" to true
+            else "ACTIVA · Sin control remoto reciente" to false
+        ShieldFeature.SIDELOAD_APK_WATCH ->
+            "ACTIVA · Vigilando instalaciones fuera de Play Store" to false
+        ShieldFeature.ANTI_SABOTAGE ->
+            "ACTIVA · Bloqueo ante desinstalación sin clave" to false
+        ShieldFeature.AUTO_LOCK_BANK ->
+            "ACTIVA · Bloqueo automático listo (${snapshot.protectedBankingPackages.size} bancos)" to false
+    }
+}

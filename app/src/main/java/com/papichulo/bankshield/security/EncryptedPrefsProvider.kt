@@ -21,7 +21,7 @@ object EncryptedPrefsProvider {
                 EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
                 EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
             )
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             context.applicationContext.getSharedPreferences("${name}_fallback", Context.MODE_PRIVATE)
         }
     }

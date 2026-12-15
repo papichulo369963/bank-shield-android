@@ -6,7 +6,6 @@ import android.app.NotificationManager
 import android.os.Build
 import com.papichulo.bankshield.alerts.IncidentRepository
 import com.papichulo.bankshield.monitor.HeartbeatWorker
-import com.papichulo.bankshield.monitor.SecurityMonitorService
 import com.papichulo.bankshield.security.ShieldMode
 import com.papichulo.bankshield.security.ShieldState
 
@@ -19,8 +18,7 @@ class BankShieldApp : Application() {
         IncidentRepository.init(this)
 
         if (ShieldState.snapshot.value.mode != ShieldMode.RELEASED_FOR_UNINSTALL) {
-            HeartbeatWorker.schedule(this)
-            runCatching { SecurityMonitorService.start(this) }
+            runCatching { HeartbeatWorker.schedule(this) }
         }
     }
 

@@ -18,7 +18,8 @@ data class SecurityContext(
     val suspiciousOtpApps: List<String>,
     val suspiciousKeyboards: List<String>,
     val activeRemoteControlApps: List<String>,
-    val ownPackageName: String
+    val ownPackageName: String,
+    val enabledFeatures: Set<ShieldFeature> = ShieldFeature.entries.toSet()
 )
 
 data class ThreatDecision(
@@ -52,7 +53,10 @@ object ThreatEvaluator {
 
         val reasons = mutableListOf<String>()
 
-        if (ctx.mode == ShieldMode.ACTIVE && ctx.foregroundPackage == SETTINGS_PACKAGE) {
+        if (ShieldFeature.ANTI_SABOTAGE in ctx.enabledFeatures &&
+            ctx.mode == ShieldMode.ACTIVE &&
+            ctx.foregroundPackage == SETTINGS_PACKAGE
+        ) {
             val cls = ctx.foregroundClassName.orEmpty()
             val isProtectedSettingsScreen = protectedSettingsClasses.any { cls.contains(it, ignoreCase = true) }
             if (isProtectedSettingsScreen) {
@@ -65,25 +69,30 @@ object ThreatEvaluator {
             }
         }
 
-        if (ctx.hasVirtualDisplay) {
+        if (ShieldFeature.VIRTUAL_DISPLAY in ctx.enabledFeatures && ctx.hasVirtualDisplay) {
             reasons += "Pantalla virtual / transmisión remota activa"
         }
-        if (ctx.mode == ShieldMode.ACTIVE && ctx.isAdbEnabled) {
+        if (ShieldFeature.ADB_DETECTOR in ctx.enabledFeatures &&
+            ctx.mode == ShieldMode.ACTIVE &&
+            ctx.isAdbEnabled
+        ) {
             reasons += "Depuración USB (ADB) activa sin Modo Pausa"
         }
-        if (ctx.suspiciousAccessibilityApps.isNotEmpty()) {
-            reasons += "Accesibilidad no autorizada: ${ctx.suspiciousAccessibilityApps.joinToString()}"
+        if (ShieldFeature.ACCESSIBILITY_OVERLAY in ctx.enabledFeatures) {
+            if (ctx.suspiciousAccessibilityApps.isNotEmpty()) {
+                reasons += "Accesibilidad no autorizada: ${ctx.suspiciousAccessibilityApps.joinToString()}"
+            }
+            if (ctx.suspiciousOverlayApps.isNotEmpty()) {
+                reasons += "Superposición de pantalla sospechosa: ${ctx.suspiciousOverlayApps.joinToString()}"
+            }
         }
-        if (ctx.suspiciousOverlayApps.isNotEmpty()) {
-            reasons += "Superposición de pantalla sospechosa: ${ctx.suspiciousOverlayApps.joinToString()}"
-        }
-        if (ctx.suspiciousOtpApps.isNotEmpty()) {
+        if (ShieldFeature.OTP_PROTECTION in ctx.enabledFeatures && ctx.suspiciousOtpApps.isNotEmpty()) {
             reasons += "Acceso a SMS/Notificaciones OTP sospechoso: ${ctx.suspiciousOtpApps.joinToString()}"
         }
-        if (ctx.suspiciousKeyboards.isNotEmpty()) {
+        if (ShieldFeature.KEYBOARD_AUDIT in ctx.enabledFeatures && ctx.suspiciousKeyboards.isNotEmpty()) {
             reasons += "Teclado de terceros no autorizado: ${ctx.suspiciousKeyboards.joinToString()}"
         }
-        if (ctx.activeRemoteControlApps.isNotEmpty()) {
+        if (ShieldFeature.REMOTE_CONTROL_APPS in ctx.enabledFeatures && ctx.activeRemoteControlApps.isNotEmpty()) {
             reasons += "App de control remoto detectada: ${ctx.activeRemoteControlApps.joinToString()}"
         }
 
@@ -96,7 +105,9 @@ object ThreatEvaluator {
         }
 
         val isOpeningBank = ctx.foregroundPackage != null && ctx.foregroundPackage in ctx.bankingPackages
-        val shouldLock = ctx.mode == ShieldMode.ACTIVE && isOpeningBank
+        val shouldLock = ctx.mode == ShieldMode.ACTIVE &&
+            isOpeningBank &&
+            ShieldFeature.AUTO_LOCK_BANK in ctx.enabledFeatures
 
         return ThreatDecision(
             shouldLockScreen = shouldLock,

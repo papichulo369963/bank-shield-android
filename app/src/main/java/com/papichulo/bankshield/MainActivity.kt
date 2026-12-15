@@ -27,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.papichulo.bankshield.monitor.SecurityMonitorService
+import com.papichulo.bankshield.security.ShieldMode
 import com.papichulo.bankshield.security.ShieldState
 import com.papichulo.bankshield.ui.AlertsConfigScreen
 import com.papichulo.bankshield.ui.DashboardScreen
@@ -39,9 +41,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         // Anti-tapjacking: block obscured touches and hide third-party overlays on API 31+
-        window.decorView.filterTouchesWhenObscured = true
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            window.setHideOverlayWindows(true)
+        runCatching {
+            window.decorView.filterTouchesWhenObscured = true
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                window.setHideOverlayWindows(true)
+            }
         }
 
         ShieldState.init(this)
@@ -57,6 +61,9 @@ class MainActivity : ComponentActivity() {
                     val observer = LifecycleEventObserver { _, event ->
                         if (event == Lifecycle.Event.ON_RESUME) {
                             refreshTick++
+                            if (ShieldState.snapshot.value.mode != ShieldMode.RELEASED_FOR_UNINSTALL) {
+                                runCatching { SecurityMonitorService.start(this@MainActivity) }
+                            }
                         }
                     }
                     lifecycleOwner.lifecycle.addObserver(observer)

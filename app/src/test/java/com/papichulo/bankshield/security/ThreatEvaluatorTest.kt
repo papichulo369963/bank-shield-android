@@ -17,7 +17,8 @@ class ThreatEvaluatorTest {
         suspiciousOverlayApps: List<String> = emptyList(),
         suspiciousOtpApps: List<String> = emptyList(),
         suspiciousKeyboards: List<String> = emptyList(),
-        activeRemoteControlApps: List<String> = emptyList()
+        activeRemoteControlApps: List<String> = emptyList(),
+        enabledFeatures: Set<ShieldFeature> = ShieldFeature.entries.toSet()
     ) = SecurityContext(
         mode = mode,
         foregroundPackage = foregroundPackage,
@@ -30,7 +31,8 @@ class ThreatEvaluatorTest {
         suspiciousOtpApps = suspiciousOtpApps,
         suspiciousKeyboards = suspiciousKeyboards,
         activeRemoteControlApps = activeRemoteControlApps,
-        ownPackageName = "com.papichulo.bankshield"
+        ownPackageName = "com.papichulo.bankshield",
+        enabledFeatures = enabledFeatures
     )
 
     @Test
@@ -114,5 +116,45 @@ class ThreatEvaluatorTest {
         assertTrue(decision.shouldLockScreen)
         assertEquals(ThreatSeverity.CRITICAL, decision.severity)
         assertEquals(4, decision.reasons.size)
+    }
+
+    @Test
+    fun `disabled ADB_DETECTOR ignores ADB even in ACTIVE mode`() {
+        val decision = ThreatEvaluator.evaluate(
+            baseContext(
+                foregroundPackage = "com.mi.banco",
+                isAdbEnabled = true,
+                enabledFeatures = ShieldFeature.entries.toSet() - ShieldFeature.ADB_DETECTOR
+            )
+        )
+        assertFalse(decision.shouldLockScreen)
+        assertEquals(ThreatSeverity.NONE, decision.severity)
+    }
+
+    @Test
+    fun `disabled AUTO_LOCK_BANK reports threat without locking screen`() {
+        val decision = ThreatEvaluator.evaluate(
+            baseContext(
+                foregroundPackage = "com.mi.banco",
+                hasVirtualDisplay = true,
+                enabledFeatures = ShieldFeature.entries.toSet() - ShieldFeature.AUTO_LOCK_BANK
+            )
+        )
+        assertFalse(decision.shouldLockScreen)
+        assertEquals(ThreatSeverity.CRITICAL, decision.severity)
+        assertTrue(decision.reasons.isNotEmpty())
+    }
+
+    @Test
+    fun `disabled ANTI_SABOTAGE does not lock on InstalledAppDetails`() {
+        val decision = ThreatEvaluator.evaluate(
+            baseContext(
+                foregroundPackage = "com.android.settings",
+                foregroundClassName = "com.android.settings.applications.InstalledAppDetails",
+                enabledFeatures = ShieldFeature.entries.toSet() - ShieldFeature.ANTI_SABOTAGE
+            )
+        )
+        assertFalse(decision.shouldLockScreen)
+        assertFalse(decision.isAntiSabotage)
     }
 }

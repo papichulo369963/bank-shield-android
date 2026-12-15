@@ -61,7 +61,13 @@ class SecurityMonitorService : Service() {
         } else {
             0
         }
-        ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(), foregroundType)
+        try {
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(), foregroundType)
+        } catch (_: Throwable) {
+            ShieldState.setServiceRunning(false)
+            stopSelf()
+            return
+        }
 
         virtualDisplayDetector = VirtualDisplayDetector(this) { active ->
             hasVirtualDisplay = active
@@ -101,6 +107,14 @@ class SecurityMonitorService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun evaluateNow() {
+        try {
+            evaluateNowInternal()
+        } catch (_: Throwable) {
+            // Keep monitor alive on unexpected OEM/permission edge cases
+        }
+    }
+
+    private fun evaluateNowInternal() {
         ShieldState.checkAndExpirePause()
         val snap = ShieldState.snapshot.value
         if (snap.mode == ShieldMode.RELEASED_FOR_UNINSTALL) {
@@ -148,7 +162,8 @@ class SecurityMonitorService : Service() {
                 suspiciousOtpApps = suspiciousOtp,
                 suspiciousKeyboards = suspiciousKeyboards,
                 activeRemoteControlApps = activeRemote,
-                ownPackageName = packageName
+                ownPackageName = packageName,
+                enabledFeatures = snap.enabledFeatures
             )
         )
 

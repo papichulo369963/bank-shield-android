@@ -12,6 +12,48 @@ enum class ShieldMode {
     RELEASED_FOR_UNINSTALL
 }
 
+enum class ShieldFeature(
+    val title: String,
+    val description: String
+) {
+    VIRTUAL_DISPLAY(
+        "Pantallas Virtuales / Control Remoto",
+        "Detecta transmisión o captura remota de pantalla en tiempo real"
+    ),
+    ADB_DETECTOR(
+        "Depuración USB (ADB)",
+        "Alerta y bloquea si ADB está encendido fuera de Modo Pausa"
+    ),
+    ACCESSIBILITY_OVERLAY(
+        "Accesibilidad y Superposición",
+        "Audita servicios de accesibilidad y capas falsas sobre apps"
+    ),
+    OTP_PROTECTION(
+        "Protección Códigos OTP (SMS/Notif.)",
+        "Detecta apps de terceros leyendo SMS o notificaciones bancarias"
+    ),
+    KEYBOARD_AUDIT(
+        "Teclados Sospechosos (Keyloggers)",
+        "Detecta teclados no autorizados que puedan registrar claves"
+    ),
+    REMOTE_CONTROL_APPS(
+        "Apps Remotas (AnyDesk / TeamViewer)",
+        "Detecta herramientas de control remoto recientes o activas"
+    ),
+    SIDELOAD_APK_WATCH(
+        "Vigilante de APKs Externos",
+        "Alerta con SHA-256 si instalan APKs peligrosos fuera de Play Store"
+    ),
+    ANTI_SABOTAGE(
+        "Anti-Sabotaje en Ajustes / Admin",
+        "Bloquea pantalla si intentan desactivar o desinstalar sin clave"
+    ),
+    AUTO_LOCK_BANK(
+        "Bloqueo Automático en Bancos",
+        "Bloquea la pantalla al instante si abres un banco bajo riesgo"
+    )
+}
+
 data class SensorStatus(
     val hasVirtualDisplay: Boolean = false,
     val isAdbEnabled: Boolean = false,
@@ -41,6 +83,7 @@ data class ShieldSnapshot(
     val telegramBotToken: String = "",
     val telegramChatId: String = "",
     val gpsOnIntrusionEnabled: Boolean = false,
+    val enabledFeatures: Set<ShieldFeature> = ShieldFeature.entries.toSet(),
     val serviceRunning: Boolean = false,
     val sensorStatus: SensorStatus = SensorStatus()
 ) {
@@ -68,6 +111,7 @@ object ShieldState {
     private const val KEY_TG_TOKEN = "tg_token"
     private const val KEY_TG_CHAT = "tg_chat"
     private const val KEY_GPS_ENABLED = "gps_enabled"
+    private const val KEY_ENABLED_FEATURES = "enabled_features"
 
     @Volatile
     private var initialized = false
@@ -93,6 +137,14 @@ object ShieldState {
             val token = prefs.getString(KEY_TG_TOKEN, "") ?: ""
             val chatId = prefs.getString(KEY_TG_CHAT, "") ?: ""
             val gps = prefs.getBoolean(KEY_GPS_ENABLED, false)
+            val savedFeatureNames = prefs.getStringSet(KEY_ENABLED_FEATURES, null)
+            val features = if (savedFeatureNames == null) {
+                ShieldFeature.entries.toSet()
+            } else {
+                savedFeatureNames.mapNotNull { name ->
+                    runCatching { ShieldFeature.valueOf(name) }.getOrNull()
+                }.toSet()
+            }
 
             _snapshot.value = ShieldSnapshot(
                 mode = mode,
@@ -103,7 +155,8 @@ object ShieldState {
                 whitelistedKeyboards = wlKbd,
                 telegramBotToken = token,
                 telegramChatId = chatId,
-                gpsOnIntrusionEnabled = gps
+                gpsOnIntrusionEnabled = gps,
+                enabledFeatures = features
             )
             initialized = true
         }
@@ -126,6 +179,7 @@ object ShieldState {
             putString(KEY_TG_TOKEN, update.telegramBotToken)
             putString(KEY_TG_CHAT, update.telegramChatId)
             putBoolean(KEY_GPS_ENABLED, update.gpsOnIntrusionEnabled)
+            putStringSet(KEY_ENABLED_FEATURES, update.enabledFeatures.map { it.name }.toSet())
             apply()
         }
     }
@@ -214,6 +268,19 @@ object ShieldState {
     fun setGpsOnIntrusion(enabled: Boolean) {
         _snapshot.update { current ->
             val next = current.copy(gpsOnIntrusionEnabled = enabled)
+            persist(next)
+            next
+        }
+    }
+
+    fun setFeatureEnabled(feature: ShieldFeature, enabled: Boolean) {
+        _snapshot.update { current ->
+            val updated = if (enabled) {
+                current.enabledFeatures + feature
+            } else {
+                current.enabledFeatures - feature
+            }
+            val next = current.copy(enabledFeatures = updated)
             persist(next)
             next
         }

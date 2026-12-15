@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import com.papichulo.bankshield.alerts.TelegramNotifier
 import com.papichulo.bankshield.forensics.ForensicCollector
+import com.papichulo.bankshield.security.ShieldFeature
 import com.papichulo.bankshield.security.ShieldMode
 import com.papichulo.bankshield.security.ShieldState
 
@@ -24,6 +25,7 @@ class PackageInstallReceiver : BroadcastReceiver() {
         ShieldState.init(context)
         val snap = ShieldState.snapshot.value
         if (snap.mode == ShieldMode.RELEASED_FOR_UNINSTALL) return
+        if (ShieldFeature.SIDELOAD_APK_WATCH !in snap.enabledFeatures) return
 
         val (installSource, isPlayStore) = ForensicCollector.getInstallSource(context, packageName)
         val isKnownRemote = RemoteControlDetector.isKnownRemotePackage(packageName)
