@@ -1,7 +1,6 @@
 package com.papichulo.bankshield.monitor
 
 import android.content.Context
-import android.content.pm.ApplicationInfo
 import android.view.inputmethod.InputMethodManager
 
 /**
@@ -19,16 +18,11 @@ object KeyboardAuditor {
 
         return enabled.mapNotNull { imi ->
             val pkg = imi.packageName
-            if (pkg in whitelist || isSystemKeyboard(context, pkg)) null else pkg
+            if (pkg in whitelist || TrustedPackageHelper.isTrustedSystemOrPlatformSigned(context, pkg)) {
+                null
+            } else {
+                pkg
+            }
         }.distinct()
-    }
-
-    private fun isSystemKeyboard(context: Context, packageName: String): Boolean {
-        return try {
-            val info = context.packageManager.getApplicationInfo(packageName, 0)
-            (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0
-        } catch (_: Exception) {
-            false
-        }
     }
 }

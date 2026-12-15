@@ -286,6 +286,26 @@ object ShieldState {
         }
     }
 
+    fun whitelistPackagesForFeature(feature: ShieldFeature, packages: List<String>) {
+        if (packages.isEmpty()) return
+        _snapshot.update { current ->
+            val next = when (feature) {
+                ShieldFeature.ACCESSIBILITY_OVERLAY -> current.copy(
+                    whitelistedAccessibilityPackages = current.whitelistedAccessibilityPackages + packages
+                )
+                ShieldFeature.OTP_PROTECTION -> current.copy(
+                    whitelistedOtpPackages = current.whitelistedOtpPackages + packages
+                )
+                ShieldFeature.KEYBOARD_AUDIT -> current.copy(
+                    whitelistedKeyboards = current.whitelistedKeyboards + packages
+                )
+                else -> current
+            }
+            persist(next)
+            next
+        }
+    }
+
     fun setServiceRunning(running: Boolean) {
         _snapshot.update { it.copy(serviceRunning = running) }
     }

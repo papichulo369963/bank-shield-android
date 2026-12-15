@@ -269,12 +269,24 @@ fun DashboardScreen(
 
         ShieldFeature.entries.forEach { feature ->
             val enabled = feature in snapshot.enabledFeatures
-            val (statusText, hasThreat) = featureLiveStatus(feature, enabled, snapshot)
+            val (statusText, flaggedPackages) = featureLiveStatus(feature, enabled, snapshot)
             FeatureToggleCard(
                 feature = feature,
                 enabled = enabled,
                 statusText = statusText,
-                hasThreat = hasThreat,
+                hasThreat = flaggedPackages.isNotEmpty(),
+                canQuickTrust = feature in setOf(
+                    ShieldFeature.ACCESSIBILITY_OVERLAY,
+                    ShieldFeature.OTP_PROTECTION,
+                    ShieldFeature.KEYBOARD_AUDIT
+                ) && flaggedPackages.isNotEmpty(),
+                onQuickTrust = {
+                    promptTitle = "Confiar en app(s)"
+                    promptSubtitle = "Ingresa tu Contraseña Maestra para añadir ${flaggedPackages.joinToString()} a tu Lista Blanca."
+                    pendingAction = {
+                        ShieldState.whitelistPackagesForFeature(feature, flaggedPackages)
+                    }
+                },
                 onToggleRequested = { wantEnable ->
                     if (wantEnable) {
                         ShieldState.setFeatureEnabled(feature, true)
@@ -309,36 +321,47 @@ private fun FeatureToggleCard(
     enabled: Boolean,
     statusText: String,
     hasThreat: Boolean,
+    canQuickTrust: Boolean,
+    onQuickTrust: () -> Unit,
     onToggleRequested: (Boolean) -> Unit
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                Text(feature.title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-                Text(feature.description, style = MaterialTheme.typography.bodySmall)
-                Spacer(modifier = Modifier.height(4.dp))
-                val badgeColor = when {
-                    !enabled -> Color(0xFF64748B)
-                    hasThreat -> Color(0xFFDC2626)
-                    else -> Color(0xFF15803D)
+        Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                    Text(feature.title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                    Text(feature.description, style = MaterialTheme.typography.bodySmall)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    val badgeColor = when {
+                        !enabled -> Color(0xFF64748B)
+                        hasThreat -> Color(0xFFDC2626)
+                        else -> Color(0xFF15803D)
+                    }
+                    Text(
+                        text = statusText,
+                        color = badgeColor,
+                        fontWeight = FontWeight.Medium,
+                        style = MaterialTheme.typography.labelMedium
+                    )
                 }
-                Text(
-                    text = statusText,
-                    color = badgeColor,
-                    fontWeight = FontWeight.Medium,
-                    style = MaterialTheme.typography.labelMedium
+                Switch(
+                    checked = enabled,
+                    onCheckedChange = onToggleRequested
                 )
             }
-            Switch(
-                checked = enabled,
-                onCheckedChange = onToggleRequested
-            )
+            if (canQuickTrust) {
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = onQuickTrust,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Confiar (Añadir a Lista Blanca)")
+                }
+            }
         }
     }
 }
@@ -387,36 +410,36 @@ private fun featureLiveStatus(
     feature: ShieldFeature,
     enabled: Boolean,
     snapshot: ShieldSnapshot
-): Pair<String, Boolean> {
-    if (!enabled) return "DESACTIVADA (requiere reactivación)" to false
+): Pair<String, List<String>> {
+    if (!enabled) return "DESACTIVADA (requiere reactivación)" to emptyList()
     val s = snapshot.sensorStatus
     return when (feature) {
         ShieldFeature.VIRTUAL_DISPLAY ->
-            if (s.hasVirtualDisplay) "⚠️ AMENAZA: Pantalla virtual activa" to true
-            else "ACTIVA · Sin pantallas virtuales" to false
+            if (s.hasVirtualDisplay) "⚠️ AMENAZA: Pantalla virtual activa" to listOf("VirtualDisplay")
+            else "ACTIVA · Sin pantallas virtuales" to emptyList()
         ShieldFeature.ADB_DETECTOR ->
-            if (snapshot.mode == ShieldMode.PAUSED_DEV && s.isAdbEnabled) "ACTIVA (ADB en Pausa Dev)" to false
-            else if (s.isAdbEnabled) "⚠️ AMENAZA: ADB encendido" to true
-            else "ACTIVA · ADB apagado" to false
+            if (snapshot.mode == ShieldMode.PAUSED_DEV && s.isAdbEnabled) "ACTIVA (ADB en Pausa Dev)" to emptyList()
+            else if (s.isAdbEnabled) "⚠️ AMENAZA: ADB encendido" to listOf("ADB")
+            else "ACTIVA · ADB apagado" to emptyList()
         ShieldFeature.ACCESSIBILITY_OVERLAY -> {
             val found = (s.suspiciousAccessibilityApps + s.suspiciousOverlayApps).distinct()
-            if (found.isNotEmpty()) "⚠️ AMENAZA: ${found.joinToString()}" to true
-            else "ACTIVA · Sin accesibilidad/overlays extraños" to false
+            if (found.isNotEmpty()) "⚠️ AMENAZA: ${found.joinToString()}" to found
+            else "ACTIVA · Sin accesibilidad/overlays extraños" to emptyList()
         }
         ShieldFeature.OTP_PROTECTION ->
-            if (s.suspiciousOtpApps.isNotEmpty()) "⚠️ AMENAZA: ${s.suspiciousOtpApps.joinToString()}" to true
-            else "ACTIVA · SMS/Notificaciones protegidos" to false
+            if (s.suspiciousOtpApps.isNotEmpty()) "⚠️ AMENAZA: ${s.suspiciousOtpApps.joinToString()}" to s.suspiciousOtpApps
+            else "ACTIVA · SMS/Notificaciones protegidos" to emptyList()
         ShieldFeature.KEYBOARD_AUDIT ->
-            if (s.suspiciousKeyboards.isNotEmpty()) "⚠️ AMENAZA: ${s.suspiciousKeyboards.joinToString()}" to true
-            else "ACTIVA · Teclados verificados" to false
+            if (s.suspiciousKeyboards.isNotEmpty()) "⚠️ AMENAZA: ${s.suspiciousKeyboards.joinToString()}" to s.suspiciousKeyboards
+            else "ACTIVA · Teclados verificados" to emptyList()
         ShieldFeature.REMOTE_CONTROL_APPS ->
-            if (s.activeRemoteControlApps.isNotEmpty()) "⚠️ AMENAZA: ${s.activeRemoteControlApps.joinToString()}" to true
-            else "ACTIVA · Sin control remoto reciente" to false
+            if (s.activeRemoteControlApps.isNotEmpty()) "⚠️ AMENAZA: ${s.activeRemoteControlApps.joinToString()}" to s.activeRemoteControlApps
+            else "ACTIVA · Sin control remoto reciente" to emptyList()
         ShieldFeature.SIDELOAD_APK_WATCH ->
-            "ACTIVA · Vigilando instalaciones fuera de Play Store" to false
+            "ACTIVA · Vigilando instalaciones fuera de Play Store" to emptyList()
         ShieldFeature.ANTI_SABOTAGE ->
-            "ACTIVA · Bloqueo ante desinstalación sin clave" to false
+            "ACTIVA · Bloqueo ante desinstalación sin clave" to emptyList()
         ShieldFeature.AUTO_LOCK_BANK ->
-            "ACTIVA · Bloqueo automático listo (${snapshot.protectedBankingPackages.size} bancos)" to false
+            "ACTIVA · Bloqueo automático listo (${snapshot.protectedBankingPackages.size} bancos)" to emptyList()
     }
 }

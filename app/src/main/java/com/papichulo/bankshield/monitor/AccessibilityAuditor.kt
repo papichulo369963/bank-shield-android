@@ -3,7 +3,6 @@ package com.papichulo.bankshield.monitor
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.AppOpsManager
 import android.content.Context
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import android.view.accessibility.AccessibilityManager
@@ -25,7 +24,10 @@ object AccessibilityAuditor {
 
         return enabled.mapNotNull { info ->
             val pkg = info.resolveInfo?.serviceInfo?.packageName ?: return@mapNotNull null
-            if (pkg == ownPkg || pkg in whitelist || isSystemPackage(context, pkg)) {
+            if (pkg == ownPkg ||
+                pkg in whitelist ||
+                TrustedPackageHelper.isTrustedSystemOrPlatformSigned(context, pkg)
+            ) {
                 null
             } else {
                 pkg
@@ -47,7 +49,10 @@ object AccessibilityAuditor {
 
         return packages.mapNotNull { appInfo ->
             val pkg = appInfo.packageName
-            if (pkg == ownPkg || pkg in whitelist || (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0) {
+            if (pkg == ownPkg ||
+                pkg in whitelist ||
+                TrustedPackageHelper.isTrustedSystemOrPlatformSigned(context, appInfo)
+            ) {
                 return@mapNotNull null
             }
             val mode = try {
@@ -61,14 +66,5 @@ object AccessibilityAuditor {
             }
             if (mode == AppOpsManager.MODE_ALLOWED) pkg else null
         }.distinct()
-    }
-
-    private fun isSystemPackage(context: Context, packageName: String): Boolean {
-        return try {
-            val info = context.packageManager.getApplicationInfo(packageName, 0)
-            (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0
-        } catch (_: Exception) {
-            false
-        }
     }
 }

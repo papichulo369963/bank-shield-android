@@ -5,80 +5,65 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Dark mysterious hood / shadow aura -->
+    <!-- Subtle dark rim aura behind the suit -->
     <path
-        android:fillColor="#0D1017"
-        android:pathData="M54,18 C36,18 26,31 25,49 L25,68 L83,68 L83,49 C82,31 72,18 54,18 Z" />
+        android:fillColor="#0C0F16"
+        android:pathData="M54,17 C37,17 28,28 28,45 L28,64 L80,64 L80,45 C80,28 71,17 54,17 Z" />
 
-    <!-- Tailored black suit shoulders -->
+    <!-- Realistic tailored dark suit shoulders & chest -->
     <path
-        android:fillColor="#161A23"
-        android:pathData="M18,90 C19,74 30,66 43,64 L54,84 L65,64 C78,66 89,74 90,90 Z" />
+        android:fillColor="#131720"
+        android:pathData="M18,92 C20,76 30,68 44,64 L54,86 L64,64 C78,68 88,76 90,92 Z" />
 
-    <!-- Suit lapels (subtle charcoal contrast) -->
+    <!-- Suit lapels with subtle structured shading -->
     <path
-        android:fillColor="#262D3D"
-        android:pathData="M43,64 L36,68 L45,87 L54,87 Z" />
+        android:fillColor="#1D2331"
+        android:pathData="M44,64 L36,68 L45,89 L54,89 Z" />
     <path
-        android:fillColor="#262D3D"
-        android:pathData="M65,64 L72,68 L63,87 L54,87 Z" />
+        android:fillColor="#1D2331"
+        android:pathData="M64,64 L72,68 L63,89 L54,89 Z" />
+    <path
+        android:fillColor="#2A3244"
+        android:pathData="M44,64 L41,66 L48,88 L50,88 Z" />
+    <path
+        android:fillColor="#2A3244"
+        android:pathData="M64,64 L67,66 L60,88 L58,88 Z" />
 
-    <!-- Crisp white dress shirt V-collar -->
+    <!-- Crisp white dress shirt collar -->
     <path
         android:fillColor="#F8FAFC"
-        android:pathData="M44,64 L54,84 L64,64 L58,61 L54,68 L50,61 Z" />
+        android:pathData="M45,63 L54,85 L63,63 L59,61 L54,69 L49,61 Z" />
 
-    <!-- Deep crimson tie -->
+    <!-- Serious dark charcoal/obsidian tie -->
     <path
-        android:fillColor="#B91C1C"
-        android:pathData="M51.5,64 L56.5,64 L55.5,69 L57,83 L54,87 L51,83 L52.5,69 Z" />
-
-    <!-- Stylized white Anonymous-inspired theatrical mask -->
+        android:fillColor="#0B0E14"
+        android:pathData="M51.5,65 L56.5,65 L55.6,70 L57,84 L54,88 L51,84 L52.4,70 Z" />
     <path
-        android:fillColor="#F8FAFC"
-        android:pathData="M54,24 C42,24 35,32 35,44 C35,56 43,66 54,68 C65,66 73,56 73,44 C73,32 66,24 54,24 Z" />
+        android:fillColor="#334155"
+        android:pathData="M52,65 L56,65 L55.4,69 L52.6,69 Z" />
 
-    <!-- Subtle jaw & cheek shadow contour -->
+    <!-- Normal human head & neck completely wrapped in smooth white head-cover -->
+    <path
+        android:fillColor="#F1F5F9"
+        android:pathData="M54,23 C44.5,23 38.5,29.5 38.5,40.5 C38.5,49.5 42,57 46.5,60.5 L46.5,66.5 L54,70.5 L61.5,66.5 L61.5,60.5 C66,57 69.5,49.5 69.5,40.5 C69.5,29.5 63.5,23 54,23 Z" />
+
+    <!-- Realistic anatomical side/jawline fabric shadow (right & lower contour) -->
+    <path
+        android:fillColor="#DCE3EC"
+        android:pathData="M63,26 C67,30 69.5,35 69.5,40.5 C69.5,49.5 66,57 61.5,60.5 L61.5,66.5 L54,70.5 L54,62 C60,59 64.5,51 64.5,41 C64.5,34 64,29 63,26 Z" />
+
+    <!-- Subtle neck & chin fold shadow where the white cover meets the collar -->
     <path
         android:fillColor="#CBD5E1"
-        android:pathData="M35,45 C35,56 43,65 54,68 C47,64 41,56 39,46 Z" />
-    <path
-        android:fillColor="#CBD5E1"
-        android:pathData="M73,45 C73,56 65,65 54,68 C61,64 67,56 69,46 Z" />
+        android:pathData="M46.5,60.5 Q54,64.5 61.5,60.5 L61.5,66.5 L54,70.5 L46.5,66.5 Z" />
 
-    <!-- Arched dark eyebrows -->
+    <!-- Soft cranial light highlight (top-left) -->
     <path
-        android:fillColor="#0F172A"
-        android:pathData="M40,37 Q44.5,33.5 49.5,37 Q44.5,35.5 40,37 Z" />
-    <path
-        android:fillColor="#0F172A"
-        android:pathData="M58.5,37 Q63.5,33.5 68,37 Q63.5,35.5 58.5,37 Z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M44,28 C47,25 51,24.5 55,25 C50,26 45,30 42.5,36 C42,32.5 42.5,30 44,28 Z" />
 
-    <!-- Sharp dark almond eye cutouts -->
+    <!-- Subtle vertical fabric seam down the center of the white cover -->
     <path
-        android:fillColor="#050507"
-        android:pathData="M40.5,41.5 Q45,38.5 49.5,42 Q45,44.5 40.5,41.5 Z" />
-    <path
-        android:fillColor="#050507"
-        android:pathData="M58.5,42 Q63,38.5 67.5,41.5 Q63,44.5 58.5,42 Z" />
-
-    <!-- Subtle nose bridge shadow -->
-    <path
-        android:fillColor="#94A3B8"
-        android:pathData="M53.2,41 L54.8,41 L55.5,51 L52.5,51 Z" />
-
-    <!-- Sleek upturned mustache -->
-    <path
-        android:fillColor="#0F172A"
-        android:pathData="M54,53 Q48,51.5 43,54.5 Q41,55.5 39.5,53.5 Q42,57 46,56 Q50,55 54,55.5 Q58,55 62,56 Q66,57 68.5,53.5 Q67,55.5 65,54.5 Q60,51.5 54,53 Z" />
-
-    <!-- Enigmatic smile accent -->
-    <path
-        android:fillColor="#64748B"
-        android:pathData="M47,57.5 Q54,60.5 61,57.5 Q54,59.2 47,57.5 Z" />
-
-    <!-- Stylized pointed goatee -->
-    <path
-        android:fillColor="#0F172A"
-        android:pathData="M52,61 L56,61 L54,66.5 Z" />
+        android:fillColor="#E2E8F0"
+        android:pathData="M53.7,25 L54.3,25 L54.2,63 L53.8,63 Z" />
 </vector>
